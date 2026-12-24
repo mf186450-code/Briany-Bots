@@ -1,0 +1,4 @@
+base_url: "YOUR_ORACLE_URL"
+team_id: "YOUR_TEAM_ID"
+api_key: "YOUR_TEAM_API_KEY"
+timeout: 10.0
