@@ -2,42 +2,49 @@
 
 ## 1. AI Tools Used
 
-ChatGPT was used as an AI development assistant during the project.
+ChatGPT was used as an AI development assistant during the development of Briany Bots.
 
 ## 2. Tasks Supported by AI
 
 AI assistance was used for:
 
-- Understanding the assignment requirements.
-- Planning the project structure.
-- Explaining Adaptive Ant Colony Optimization.
-- Developing and reviewing Python code.
-- Debugging errors.
-- Improving agent coordination and navigation safety.
-- Developing battery and resource management logic.
-- Creating and improving automated tests.
-- Explaining Oracle API configuration.
-- Preparing project documentation.
+- Understanding assignment requirements.
+- Planning the project architecture.
+- Understanding Adaptive Ant Colony Optimization.
+- Generating, reviewing and improving Python code.
+- Debugging programming errors.
+- Developing agent coordination and navigation mechanisms.
+- Implementing resource management logic.
+- Preparing and improving automated tests.
+- Understanding Oracle SDK configuration and integration.
+- Preparing technical documentation.
 
 ## 3. Human Contributions
 
-The project developer:
+The project developer was responsible for:
 
-- Set up the Python development environment.
-- Integrated the provided instructor starter project.
-- Applied and reviewed code changes.
-- Ran local simulations.
-- Executed automated tests.
-- Tested Oracle connectivity.
-- Investigated errors and configuration issues.
-- Reviewed and organized the final project.
+- Setting up the Python development environment.
+- Installing and configuring the instructor-provided SDK.
+- Integrating the instructor starter project.
+- Applying and reviewing code changes.
+- Running local simulations.
+- Executing automated tests.
+- Configuring and attempting official Oracle execution.
+- Investigating errors and configuration issues.
+- Organizing the project repository and submission materials.
 
 ## 4. Testing and Verification
 
-Local testing and debugging were performed during development.
+The project was tested using local simulation and automated tests.
 
-The reported local automated test result was 43 passing tests. Official Oracle execution has started, but complete campaign results are still being verified.
+The reported automated test result was 43 passing tests.
+
+Local practice testing completed a 30-step simulation with three active agents and no agent destruction.
+
+Official Oracle testing was also attempted. The first two completed episodes recorded zero confirmed discoveries and no recorded movement distance. Therefore, successful official exploration has not been verified.
 
 ## 5. Responsibility
 
-AI tools were used to support development and learning. The project developer remains responsible for understanding, reviewing, testing and explaining the submitted implementation.
+AI tools supported the development process but did not replace the developer's responsibility.
+
+The project developer remains responsible for reviewing, understanding, testing and explaining the submitted implementation and its results.
