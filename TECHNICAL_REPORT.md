@@ -4,124 +4,140 @@
 
 Briany Bots is a multi-agent exploration system developed for the Unknown World assignment.
 
-The main objective is to explore an unknown 3D environment using autonomous agents. These agents detect objects, explore different areas, avoid dangerous locations and share useful information.
+The project aims to explore an unknown 3D environment using autonomous agents. The agents are designed to investigate different areas, process sensor observations, identify potential targets, avoid dangerous locations and manage exploration resources.
+
+The system uses Adaptive Ant Colony Optimization (ACO) as its primary exploration strategy.
 
 ## 2. System Architecture
 
-The project is divided into different modules:
+The project is organized into the following modules:
 
-- **Agents:** Control the behavior and decisions of exploration agents.
+- **Agents:** Manage autonomous agent behavior and decisions.
 - **Algorithms:** Implement the exploration strategy.
-- **Core:** Contains important system components.
-- **Navigation:** Handles movement, path safety and obstacle avoidance.
-- **Simulation:** Connects the agents with the simulation environment.
-- **Evaluation:** Measures exploration performance.
-- **Tests:** Check whether different system components work correctly.
+- **Core:** Handle knowledge management and sensor processing.
+- **Navigation:** Manage movement safety and obstacle avoidance.
+- **Simulation:** Connect agents with the simulation environment.
+- **Evaluation:** Calculate exploration and resource metrics.
+- **Tests:** Verify individual system components.
 
-The main program is `main.py`.
+The main execution file is `main.py`.
 
 ## 3. Algorithm Selection
 
 We selected Adaptive Ant Colony Optimization (ACO) for exploration.
 
-ACO is inspired by the way ants find paths using pheromones. In our system, agents use shared route information to help select exploration directions.
+ACO is inspired by the behavior of ants, which use pheromone trails to identify useful routes.
 
-The adaptive approach allows route information to change based on exploration results.
+In Briany Bots, the algorithm uses route history and pheromone values to guide exploration decisions.
 
-This helps agents:
-- Use previously explored route information.
-- Avoid repeatedly selecting unsuccessful routes.
-- Share useful exploration knowledge.
-- Improve route selection over time.
+The implementation includes:
 
-## 4. Agent Coordination
+- Pheromone reinforcement for successful routes.
+- Pheromone evaporation.
+- Penalties for repeated exploration.
+- Route selection based on exploration information.
+- Tracking of successful and failed route decisions.
 
-Multiple agents explore the environment together.
+## 4. Multi-Agent Coordination
 
-The system shares exploration information between agents to reduce repeated work.
+The system supports multiple autonomous agents operating in the same environment.
 
-Coordination includes:
-- Sharing observations.
+The coordination implementation includes:
+
 - Tracking visited locations.
-- Detecting destination conflicts.
-- Preventing unsafe movement between agents.
-- Reassigning exploration areas when an agent is destroyed.
+- Assigning exploration sectors.
+- Checking destination conflicts.
+- Checking potential path intersections.
+- Preventing conflicting movement decisions.
+- Reassigning exploration sectors when an agent is destroyed.
+
+Although coordination mechanisms are implemented, successful inter-agent communication was not demonstrated in the recorded practice results.
 
 ## 5. Navigation and Safety
 
-Safety is an important part of the system.
+The navigation module implements checks intended to reduce unsafe movement.
 
-The navigation module checks:
-- Static and moving obstacles.
-- Potential collisions.
-- Restricted zones.
-- Environmental hazards.
-- Route threat levels.
-- Battery reserve before movement.
+These include:
 
-Unsafe movement candidates are rejected before the agent makes a movement decision.
+- Static and moving obstacle checks.
+- Potential collision detection.
+- Restricted-zone checks.
+- Hazard and threat assessment.
+- Battery reserve checks before movement.
+- Rejection of unsafe movement candidates.
+
+The local practice run completed without agent destruction. This does not establish that all safety mechanisms work under every environment condition.
 
 ## 6. Sensor and Oracle Integration
 
-Agents use the observations provided by the simulation environment to understand nearby objects and possible threats.
+The project integrates with the Unknown World SDK and supports two execution modes:
 
-The Oracle integration allows the project to interact with the official Unknown World environment.
-
-The system supports:
 - Local practice mode.
 - Official Oracle mode.
-- Agent registration and simulation actions.
-- Observation processing.
-- Discovery reporting.
+
+The integration supports agent registration, simulation interaction, observation processing and target estimate reporting.
+
+The local practice environment successfully executed a 30-step simulation.
+
+Official Oracle integration was also attempted, but the observed official results did not demonstrate successful exploration or confirmed beacon discovery.
 
 ## 7. Resource Management
 
-The system considers battery consumption during movement.
+The system includes resource-management mechanisms that consider estimated movement energy and battery reserves.
 
-It checks whether an agent has enough energy to move while maintaining a safety reserve.
+The evaluation module records:
 
-The evaluation module records movement, distance, discoveries, battery levels and other performance information.
+- Movement decisions.
+- Estimated energy consumption.
+- Observed energy consumption.
+- Distance travelled.
+- Visited locations.
+- Agent destruction.
+- Discovery results.
 
-## 8. Testing and Debugging
+These metrics help evaluate exploration behavior and resource usage.
 
-The project was tested using local simulation and automated tests.
+## 8. Testing and Results
 
-Testing focused on:
-- Navigation safety.
-- Obstacle avoidance.
-- Restricted-zone rejection.
-- Agent coordination.
-- Battery management.
+### 8.1 Local Practice Results
+
+The local practice simulation completed 30 steps.
+
+| Metric | Result |
+|---|---:|
+| Registered agents | 3 |
+| Active agents at completion | 3 |
+| Destroyed agents | 0 |
+| Unique cells visited | 54 |
+| Total cell visits | 93 |
+| Repeated cell visits | 39 |
+| Total distance | 155.0 |
+| ACO selection count | 62 |
+| Successful routes recorded | 50 |
+| Failed routes recorded | 0 |
+| Pheromone trails | 50 |
+| Confirmed discoveries | 0 |
+| Communication messages | 0 |
+
+The local practice results demonstrate agent movement and ACO route-selection activity. However, no hidden objects were confirmed as discovered.
+
+### 8.2 Automated Testing
+
+The project was reported to pass 43 automated tests covering:
+
 - ACO route selection.
+- Navigation safety.
+- Agent coordination.
+- Resource management.
+- Target tracking.
+- Discovery reporting.
 - Performance metrics.
 
-The reported local automated test result was 43 passing tests. Official Oracle testing is still being verified.
+### 8.3 Official Oracle Results
 
-## 9. Challenges
+Official Oracle execution was attempted using the provided environment.
 
-Some of the main challenges were:
+The first two completed episodes showed:
 
-- Coordinating multiple agents.
-- Preventing agents from selecting conflicting destinations.
-- Avoiding moving obstacles and dangerous areas.
-- Managing battery resources.
-- Connecting the project to the official Oracle server.
-- Testing algorithm behavior under different conditions.
-
-## 10. Limitations and Future Improvements
-
-Possible improvements include:
-
-- Improving exploration efficiency.
-- Testing more complex environments.
-- Improving communication between agents.
-- Comparing ACO with other exploration algorithms.
-- Improving decision-making under changing environmental conditions.
-
-## 11. Conclusion
-
-Briany Bots combines multi-agent exploration, Adaptive ACO, navigation safety and resource management.
-
-The project aims to make exploration more organized by allowing agents to share information, select routes and avoid dangerous movement.
-
-Further official testing and performance evaluation will help identify areas for improvement.
+| Metric | First episode | Second episode |
+|---|---
