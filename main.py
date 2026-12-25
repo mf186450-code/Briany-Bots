@@ -51,9 +51,15 @@ def _build_actions(manager, agents, observations):
         if observation.agent_destroyed:
             continue
 
+        other_reserved_positions = {
+            other_id: position
+            for other_id, position in reserved_positions.items()
+            if other_id != agent.agent_id
+        }
+
         next_position = manager.choose_next_position(
             observation,
-            active_agent_positions=reserved_positions,
+            active_agent_positions=other_reserved_positions,
             observation_processed=True,
         )
         if next_position is None:
@@ -69,6 +75,7 @@ def _build_actions(manager, agents, observations):
         proposed_positions,
         min_separation=0.5,
     )
+
 
     actions = []
     for agent_id, observation in active_observations.items():

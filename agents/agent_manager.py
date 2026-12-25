@@ -17,7 +17,7 @@ class AgentManager:
         safety=None,
         sensor_processor=None,
         step_size=2.5,
-        min_agent_separation=5.0,
+        min_agent_separation=0.5,
         max_agents=3,
         battery_reserve=12.0,
         low_battery_threshold=25.0,
@@ -118,7 +118,6 @@ class AgentManager:
         self.estimated_energy_by_agent = {}
         self.observed_energy_by_agent = {}
 
-        # Energy is recorded only after the movement outcome is observed.
         self.pending_movement_energy = {}
 
     def _register_agent(self, agent_id):
@@ -209,7 +208,6 @@ class AgentManager:
         previous = self.last_positions.get(agent_id)
         new_cell = not self.knowledge.has_visited(current)
 
-        # Successful movement into a new cell reinforces the actual route.
         if previous is not None and previous != current and new_cell:
             self.aco.reinforce_route(
                 previous,
@@ -514,8 +512,6 @@ class AgentManager:
             self.resource_statistics["resource_limited_decisions"] += 1
             return current
 
-        # Do not count a planned movement as completed energy consumption.
-        # main.py records the outcome after Oracle returns the observation.
         self.pending_movement_energy[observation.agent_id] = selected_cost
 
         return selected
@@ -553,9 +549,6 @@ class AgentManager:
                 penalty=1.0,
             )
 
-        # Successful movement is reinforced by observe() when the new
-        # position is ingested. Record the energy actually associated
-        # with the completed movement here.
         actual_energy = self._estimate_movement_energy(start, actual)
 
         self.resource_statistics["estimated_energy_spent"] += actual_energy

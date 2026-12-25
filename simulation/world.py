@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from math import sqrt
+from math import isfinite, sqrt
 import random
 from typing import Optional
 
@@ -12,6 +12,67 @@ Vector3 = tuple[float, float, float]
 
 def distance(a: Vector3, b: Vector3) -> float:
     return sqrt(sum((a[i] - b[i]) ** 2 for i in range(3)))
+
+
+def segment_intersects_box(
+    start: Vector3,
+    end: Vector3,
+    box: "Box",
+) -> bool:
+    """Return True if a movement segment intersects an axis-aligned box."""
+    t_min = 0.0
+    t_max = 1.0
+
+    for axis in range(3):
+        lower = box.center[axis] - box.size[axis] / 2
+        upper = box.center[axis] + box.size[axis] / 2
+        delta = end[axis] - start[axis]
+
+        if abs(delta) < 1e-12:
+            if start[axis] < lower or start[axis] > upper:
+                return False
+            continue
+
+        t1 = (lower - start[axis]) / delta
+        t2 = (upper - start[axis]) / delta
+
+        if t1 > t2:
+            t1, t2 = t2, t1
+
+        t_min = max(t_min, t1)
+        t_max = min(t_max, t2)
+
+        if t_min > t_max:
+            return False
+
+    return True
+
+
+def point_segment_distance(
+    point: Vector3,
+    start: Vector3,
+    end: Vector3,
+) -> float:
+    """Return the shortest distance from a point to a 3D line segment."""
+    segment = tuple(end[i] - start[i] for i in range(3))
+    length_squared = sum(value * value for value in segment)
+
+    if length_squared < 1e-12:
+        return distance(point, start)
+
+    projection = sum(
+        (point[i] - start[i]) * segment[i]
+        for i in range(3)
+    ) / length_squared
+
+    t = max(0.0, min(1.0, projection))
+
+    closest = tuple(
+        start[i] + t * segment[i]
+        for i in range(3)
+    )
+
+    return distance(point, closest)
 
 
 @dataclass
@@ -61,7 +122,7 @@ class UnknownWorld:
     Independent 3D simulation.
 
     Agents receive observations, not the hidden target positions.
-    Movement is validated by the world before it is accepted.
+    Movement is validated along the complete path before acceptance.
     """
 
     def __init__(
@@ -73,14 +134,24 @@ class UnknownWorld:
         sensor_range: float = 15.0,
         discovery_range: float = 2.5,
     ):
-        if any(v <= 0 for v in dimensions):
-            raise ValueError("World dimensions must be positive.")
+        if len(dimensions) != 3 or any(
+            not isfinite(v) or v <= 0 for v in dimensions
+        ):
+            raise ValueError("World dimensions must be three positive finite values.")
+
         if agent_count < 1:
             raise ValueError("At least one agent is required.")
+
         if target_count < 1:
             raise ValueError("At least one target is required.")
-        if sensor_range <= 0 or discovery_range <= 0:
-            raise ValueError("Sensor ranges must be positive.")
+
+        if (
+            not isfinite(sensor_range)
+            or not isfinite(discovery_range)
+            or sensor_range <= 0
+            or discovery_range <= 0
+        ):
+            raise ValueError("Sensor ranges must be positive and finite.")
 
         self.dimensions = tuple(float(v) for v in dimensions)
         self.agent_count = agent_count
@@ -99,14 +170,10 @@ class UnknownWorld:
         self.restricted_zones: list[Box] = []
         self.hazards: list[Hazard] = []
 
-        # Spawn agents at separated positions.
         for i in range(self.agent_count):
-            position = (
-                2.0,
-                1.0,
-                2.0 + i * 3.0,
-            )
+            position = (2.0, 1.0, 2.0 + i * 3.0)
             agent_id = f"agent_{i + 1}"
+
             self.agents[agent_id] = Agent(
                 agent_id=agent_id,
                 position=position,
@@ -126,14 +193,12 @@ class UnknownWorld:
         }
 
     def _create_environment(self) -> None:
-        # Solid buildings/walls.
         self.obstacles = [
             Box("wall_1", (15, 4, 15), (8, 8, 10)),
             Box("wall_2", (32, 5, 25), (10, 10, 8)),
             Box("building_1", (20, 3, 38), (12, 6, 8)),
         ]
 
-        # Areas agents are not allowed to enter.
         self.restricted_zones = [
             Box("restricted_1", (42, 2, 10), (8, 4, 8), "restricted")
         ]
@@ -157,7 +222,11 @@ class UnknownWorld:
 
             if self._inside_solid(position):
                 continue
-            if any(distance(position, a.position) < 8 for a in self.agents.values()):
+
+            if any(
+                distance(position, agent.position) < 8
+                for agent in self.agents.values()
+            ):
                 continue
 
             moving = created % 3 == 0
@@ -168,12 +237,14 @@ class UnknownWorld:
             )
 
             target_id = f"target_{created + 1}"
+
             self.targets[target_id] = Target(
                 target_id=target_id,
                 position=position,
                 velocity=velocity,
                 moving=moving,
             )
+
             created += 1
 
         if created != self.target_count:
@@ -189,9 +260,30 @@ class UnknownWorld:
         return (
             len(point) == 3
             and all(
-                0.0 <= point[i] <= self.dimensions[i]
+                isfinite(point[i])
+                and 0.0 <= point[i] <= self.dimensions[i]
                 for i in range(3)
             )
+        )
+
+    def _path_hits_solid(
+        self,
+        start: Vector3,
+        end: Vector3,
+    ) -> bool:
+        return any(
+            segment_intersects_box(start, end, box)
+            for box in self.obstacles
+        )
+
+    def _path_hits_restricted(
+        self,
+        start: Vector3,
+        end: Vector3,
+    ) -> bool:
+        return any(
+            segment_intersects_box(start, end, box)
+            for box in self.restricted_zones
         )
 
     def _move_targets(self) -> None:
@@ -204,10 +296,13 @@ class UnknownWorld:
                 for i in range(3)
             )
 
-            # Moving targets bounce at world boundaries.
             velocity = list(target.velocity)
+
             for i in (0, 2):
-                if new_position[i] < 2 or new_position[i] > self.dimensions[i] - 2:
+                if (
+                    new_position[i] < 2
+                    or new_position[i] > self.dimensions[i] - 2
+                ):
                     velocity[i] *= -1
 
             candidate = tuple(
@@ -218,55 +313,91 @@ class UnknownWorld:
             if self._inside_solid(candidate):
                 velocity[0] *= -1
                 velocity[2] *= -1
+
                 candidate = tuple(
                     target.position[i] + velocity[i]
                     for i in range(3)
                 )
 
             target.velocity = tuple(velocity)
-            if self._inside_world(candidate) and not self._inside_solid(candidate):
+
+            if (
+                self._inside_world(candidate)
+                and not self._inside_solid(candidate)
+            ):
                 target.position = candidate
 
     def move_agent(self, agent_id: str, destination: Vector3) -> dict:
         if self.finished:
             raise RuntimeError("Simulation is finished.")
+
         if agent_id not in self.agents:
             raise KeyError(f"Unknown agent: {agent_id}")
 
         agent = self.agents[agent_id]
+
         if not agent.alive:
             return {"accepted": False, "reason": "agent_destroyed"}
 
-        if len(destination) != 3:
-            return {"accepted": False, "reason": "invalid_3d_position"}
-
         try:
+            if len(destination) != 3:
+                return {
+                    "accepted": False,
+                    "reason": "invalid_3d_position",
+                }
+
             destination = tuple(float(v) for v in destination)
-        except (TypeError, ValueError):
-            return {"accepted": False, "reason": "invalid_coordinates"}
+
+        except (TypeError, ValueError, OverflowError):
+            return {
+                "accepted": False,
+                "reason": "invalid_coordinates",
+            }
 
         if not self._inside_world(destination):
             return {"accepted": False, "reason": "outside_world"}
 
-        travel = distance(agent.position, destination)
+        start = agent.position
+        travel = distance(start, destination)
+
         if travel > 6.0:
-            return {"accepted": False, "reason": "movement_limit_exceeded"}
+            return {
+                "accepted": False,
+                "reason": "movement_limit_exceeded",
+            }
 
-        if self._inside_solid(destination):
-            return {"accepted": False, "reason": "obstacle_collision"}
+        # Check the complete movement path, not just its endpoint.
+        if self._path_hits_solid(start, destination):
+            return {
+                "accepted": False,
+                "reason": "obstacle_collision",
+            }
 
-        if self._inside_restricted(destination):
-            return {"accepted": False, "reason": "restricted_zone"}
+        if self._path_hits_restricted(start, destination):
+            return {
+                "accepted": False,
+                "reason": "restricted_zone",
+            }
 
-        # Apply movement and resource cost.
+        # Apply movement and resource cost only after validation.
         agent.position = destination
         agent.path.append(destination)
-        agent.battery = max(0.0, agent.battery - travel * 0.25)
+        agent.battery = max(
+            0.0,
+            agent.battery - travel * 0.25,
+        )
 
-        # Hazard damage.
+        # Detect hazards anywhere along the movement path.
         for hazard in self.hazards:
-            if distance(destination, hazard.position) <= hazard.radius:
-                agent.health = max(0.0, agent.health - hazard.damage)
+            if point_segment_distance(
+                hazard.position,
+                start,
+                destination,
+            ) <= hazard.radius:
+                agent.health = max(
+                    0.0,
+                    agent.health - hazard.damage,
+                )
 
         if agent.health <= 0 or agent.battery <= 0:
             agent.alive = False
@@ -284,6 +415,7 @@ class UnknownWorld:
             raise KeyError(f"Unknown agent: {agent_id}")
 
         agent = self.agents[agent_id]
+
         if not agent.alive:
             return {
                 "agent_id": agent_id,
@@ -296,29 +428,39 @@ class UnknownWorld:
 
         signals = []
 
-        # Only noisy direction and signal strength are exposed.
-        # Exact target positions remain private to the simulation.
         for target in self.targets.values():
             if target.discovered:
                 continue
 
             d = distance(agent.position, target.position)
+
             if d <= self.sensor_range:
                 direction = tuple(
-                    (target.position[i] - agent.position[i]) / max(d, 0.0001)
+                    (
+                        target.position[i] - agent.position[i]
+                    ) / max(d, 0.0001)
                     + self.rng.uniform(-0.08, 0.08)
                     for i in range(3)
                 )
-                magnitude = sqrt(sum(v * v for v in direction)) or 1.0
-                direction = tuple(round(v / magnitude, 3) for v in direction)
+
+                magnitude = sqrt(
+                    sum(v * v for v in direction)
+                ) or 1.0
+
+                direction = tuple(
+                    round(v / magnitude, 3)
+                    for v in direction
+                )
 
                 signals.append({
-                    "signal_strength": round(max(0.0, 1.0 - d / self.sensor_range), 3),
+                    "signal_strength": round(
+                        max(0.0, 1.0 - d / self.sensor_range),
+                        3,
+                    ),
                     "estimated_direction": direction,
                     "confidence": 0.75,
                 })
 
-                # Discovery occurs only at close range.
                 if d <= self.discovery_range:
                     target.discovered = True
                     agent.discoveries.append(target.target_id)
@@ -341,7 +483,10 @@ class UnknownWorld:
                 "damage": hazard.damage,
             }
             for hazard in self.hazards
-            if distance(agent.position, hazard.position) <= self.sensor_range
+            if distance(
+                agent.position,
+                hazard.position,
+            ) <= self.sensor_range
         ]
 
         return {
@@ -366,8 +511,12 @@ class UnknownWorld:
         self._move_targets()
 
         results = {}
+
         for agent_id, destination in actions.items():
-            results[agent_id] = self.move_agent(agent_id, destination)
+            results[agent_id] = self.move_agent(
+                agent_id,
+                destination,
+            )
 
         observations = {
             agent_id: self.observe(agent_id)
@@ -382,8 +531,16 @@ class UnknownWorld:
         }
 
     def status(self) -> dict:
-        discovered = sum(t.discovered for t in self.targets.values())
-        active = sum(a.alive for a in self.agents.values())
+        discovered = sum(
+            target.discovered
+            for target in self.targets.values()
+        )
+
+        active = sum(
+            agent.alive
+            for agent in self.agents.values()
+        )
+
         return {
             "tick": self.tick,
             "total_targets": len(self.targets),
@@ -391,9 +548,16 @@ class UnknownWorld:
             "remaining_targets": len(self.targets) - discovered,
             "active_agents": active,
             "destroyed_agents": len(self.agents) - active,
-            "visited_positions": sum(len(a.path) for a in self.agents.values()),
+            "visited_positions": sum(
+                len(agent.path)
+                for agent in self.agents.values()
+            ),
             "average_battery": round(
-                sum(a.battery for a in self.agents.values()) / len(self.agents), 2
+                sum(
+                    agent.battery
+                    for agent in self.agents.values()
+                ) / len(self.agents),
+                2,
             ),
         }
 
